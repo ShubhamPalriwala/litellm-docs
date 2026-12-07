@@ -1,0 +1,263 @@
+.fig {
+  --bg: #f6f8fa;
+  --panel: #ffffff;
+  --ink: #16232b;
+  --muted: #5b6b75;
+  --line: #c5d0d6;
+  --soft: #e3e9ec;
+  --shadow: rgba(22, 35, 43, 0.14);
+  --okta: #2f5fb3;
+  --okta-tint: #e8effa;
+  --gw: #6d3fc0;
+  --gw-tint: #f1ebfb;
+  --agent: #0f7287;
+  --agent-tint: #e2f2f5;
+  --person: #b4366b;
+  --person-tint: #fbe9f0;
+  --ok: #0f7b5f;
+  --ok-tint: #e2f4ee;
+  --bad: #b42318;
+  --bad-tint: #fdecea;
+  margin: 2rem 0;
+  color: var(--ink);
+}
+
+:global([data-theme='dark']) .fig {
+  --bg: #10181d;
+  --panel: #18242b;
+  --ink: #e8f0f4;
+  --muted: #a9bac3;
+  --line: #3d505a;
+  --soft: #24343d;
+  --shadow: rgba(0, 0, 0, 0.55);
+  --okta: #8db2f0;
+  --okta-tint: #1a2a44;
+  --gw: #b99af2;
+  --gw-tint: #2a2140;
+  --agent: #6fd0e0;
+  --agent-tint: #12313a;
+  --person: #f08bb5;
+  --person-tint: #3a1a28;
+  --ok: #5fd3a8;
+  --ok-tint: #15362c;
+  --bad: #f97066;
+  --bad-tint: #3d1c1a;
+}
+
+.art {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.head {
+  padding: 20px 24px 4px;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+.num {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  line-height: 1.3;
+}
+
+.title {
+  margin: 8px 0 0 !important;
+  font-size: 19px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.scroll {
+  overflow-x: auto;
+  padding: 8px 12px 16px;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  min-width: 640px;
+  height: auto;
+  font-family: inherit;
+}
+
+.fig figcaption {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* Boxes */
+.box { fill: var(--panel); stroke: var(--line); stroke-width: 1.3; }
+.okta { fill: var(--okta-tint); stroke: var(--okta); stroke-width: 1.5; }
+.gw { fill: var(--gw-tint); stroke: var(--gw); stroke-width: 1.5; }
+.agent { fill: var(--agent-tint); stroke: var(--agent); stroke-width: 1.5; }
+.person { fill: var(--person-tint); stroke: var(--person); stroke-width: 1.5; }
+.ok { fill: var(--ok-tint); stroke: var(--ok); stroke-width: 1.5; }
+.bad { fill: var(--bad-tint); stroke: var(--bad); stroke-width: 1.5; }
+.frame { fill: none; stroke: var(--line); stroke-width: 1.3; stroke-dasharray: 6 5; }
+.panel { fill: var(--panel); stroke: none; }
+.dashed { stroke-dasharray: 6 5; }
+.shadow { filter: drop-shadow(0 1.5px 2.5px var(--shadow)); }
+.rule { stroke: var(--line); stroke-width: 1; }
+.lane { stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 3 4; }
+
+/* Text */
+.t { fill: var(--ink); font-size: 14px; font-weight: 650; }
+.s { fill: var(--muted); font-size: 12px; }
+.e { fill: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: 1.1px; }
+.m { fill: var(--ink); font-family: var(--ifm-font-family-monospace); font-size: 11.5px; }
+.mS { fill: var(--muted); font-family: var(--ifm-font-family-monospace); font-size: 11px; }
+.b { font-weight: 700; }
+.pillText { font-size: 11.5px; font-weight: 600; }
+.tInk { fill: var(--ink); }
+.tOkta { fill: var(--okta); }
+.tGw { fill: var(--gw); }
+.tAgent { fill: var(--agent); }
+.tPerson { fill: var(--person); }
+.tOk { fill: var(--ok); }
+.tBad { fill: var(--bad); }
+.stepNum { fill: var(--panel); font-size: 10.5px; font-weight: 800; }
+.stepDot { fill: var(--ink); }
+
+/* Wires */
+.wire { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linejoin: round; }
+.wireSoft { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-linejoin: round; }
+.wire_ok { stroke: var(--ok); }
+.wire_bad { stroke: var(--bad); }
+.wire_okta { stroke: var(--okta); }
+.wire_gw { stroke: var(--gw); }
+.wire_agent { stroke: var(--agent); }
+.wire_person { stroke: var(--person); }
+.head1 { fill: var(--muted); }
+.head_ok { fill: var(--ok); }
+.head_bad { fill: var(--bad); }
+.head_okta { fill: var(--okta); }
+.head_gw { fill: var(--gw); }
+.head_agent { fill: var(--agent); }
+.head_person { fill: var(--person); }
+.head_soft { fill: var(--line); }
+
+/* A slow dash that travels along its wire, so the reader sees direction. */
+.flow {
+  fill: none;
+  stroke: var(--gw);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 36;
+  animation: oai-flow 2.4s linear infinite;
+  pointer-events: none;
+}
+.flow_ok { stroke: var(--ok); }
+.flow_okta { stroke: var(--okta); }
+.flow_agent { stroke: var(--agent); }
+@keyframes oai-flow { to { stroke-dashoffset: -37; } }
+
+/* Icons */
+.iconOk { fill: var(--ok); }
+.iconBad { fill: var(--bad); }
+.iconMark { fill: none; stroke: var(--panel); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The session log table */
+.table {
+  width: 100%;
+  display: table;
+  border-collapse: collapse;
+  margin: 0;
+  font-size: 13px;
+}
+.table th,
+.table td {
+  border: none;
+  border-top: 1px solid var(--soft);
+  padding: 9px 12px;
+  text-align: left;
+  vertical-align: top;
+  background: transparent;
+}
+.table thead th {
+  border-top: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+.table tr { background: transparent !important; }
+.table code {
+  font-size: 11.5px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--muted);
+}
+.tableWrap {
+  overflow-x: auto;
+  padding: 4px 12px 14px;
+}
+.chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chipAgent { background: var(--agent-tint); color: var(--agent); }
+.chipSub { background: var(--gw-tint); color: var(--gw); }
+.subRow td { background: var(--panel); }
+.muted { color: var(--muted); }
+.mono { font-family: var(--ifm-font-family-monospace); font-size: 12px; }
+
+.shot {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.video {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #0b1220;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow { display: none; }
+}
+
+@media (max-width: 650px) {
+  .head { padding: 16px 16px 2px; }
+  .title { font-size: 17px; }
+  .scroll { padding: 6px 8px 12px; }
+  .scroll::after {
+    content: 'Scroll sideways to see the whole diagram →';
+    display: block;
+    position: sticky;
+    left: 0;
+    padding: 8px 8px 0;
+    color: var(--muted);
+    font-size: 11px;
+  }
+}
+
+/* Text that sits on top of a lifeline keeps a background-colored outline so it stays readable. */
+.halo { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
