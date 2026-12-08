@@ -1,11 +1,11 @@
 ---
 slug: okta-agent-identity
 title: "Okta Agent Identity on the LiteLLM AI Gateway"
-subtitle: "Agents sign in to LiteLLM with Okta instead of static virtual keys. Every model and MCP call is verified and attributed to the agent and user."
+subtitle: "Static API keys were built for services, not agents. Bind each agent to its own Okta app so LiteLLM can verify every hop, isolate tool credentials, and trace every call back to a person."
 date: 2026-12-15T09:00:00
 authors:
   - shrey
-description: "Authenticate AI agents to the LiteLLM AI Gateway with Okta instead of static virtual keys. Verify every call, isolate MCP credentials, and log actor chains."
+description: "Bind each AI agent to its own Okta app on the LiteLLM AI Gateway. Verify every call, trace multi-agent delegation chains, and isolate MCP tool credentials."
 image: ./hero.png
 image_alt: "Okta agent identity on LiteLLM: Okta above the LiteLLM AI Gateway with three agents connected"
 tags: [agents, identity, okta, mcp, ai-gateway]
@@ -16,9 +16,11 @@ import {OverviewDiagram, DemoVideo, TokenInspector, ActorChainExplorer, ToolsAut
 
 *Last Updated: December 2026*
 
-Enterprise AI Gateway deployments running dozens of agents hit a hard ceiling with static virtual keys. A virtual key proves only that the caller holds a secret string; it cannot identify which agent made the request, which human the agent acted for, or which upstream agent delegated the work.
+Static API keys worked for a decade because services had simple identities. One backend held one key, called one endpoint, and owned the bill.
 
-With Okta agent identity, each agent authenticates to the LiteLLM AI Gateway using its own Okta application. LiteLLM issues no static key to rotate or leak. On every model and MCP call, LiteLLM verifies the Okta JWT against the agent's active binding, restricts execution to the agent's own grants, and records both the agent and the delegated human in the spend log.
+AI agents broke that assumption. An agent calls a model, delegates a lookup to a subagent, and reaches into Linear or an internal database on behalf of a signed-in engineer. Hand that chain a shared virtual key and every question security asks after an incident has the same useless answer: the key was valid.
+
+Okta agent identity gives every agent its own Okta application. LiteLLM issues no virtual key to rotate or leak. On every model and MCP call, the AI Gateway verifies the agent's signed Okta token, bounds the request to the agent's own grants, and writes the agent, the human, and every hand-off in between to the spend log.
 
 Available in the upcoming LiteLLM v1.114.0 release.
 
@@ -26,23 +28,23 @@ Available in the upcoming LiteLLM v1.114.0 release.
 
 {/* truncate */}
 
-## Why static virtual keys break down in multi-agent production
+## Why static keys fail once agents start delegating
 
-When teams share a virtual key across an assistant and its subagents, audit trails collapse into one credential. If a subagent calls an internal MCP tool on behalf of an engineer, the gateway cannot tell whether the request came from the top-level assistant, a delegated subagent, or a background job.
+A virtual key proves one thing: the caller possessed a secret string. It cannot tell you whether the call came from your main assistant, a research subagent it spawned three seconds ago, or a nightly cron job.
 
-Rotating or revoking that key also creates blast radius. Disabling a misbehaving subagent forces a key rotation across every agent sharing the credential, or leaves previously issued credentials active until manual cleanup.
+That blindness compounds when something goes wrong. If one subagent starts hammering an internal MCP tool, you cannot turn it off without rotating the shared key and taking down every healthy agent that holds it. If an engineer leaves a team, the key they used through an assistant keeps working until someone hunts it down.
 
-Okta agent identity replaces static keys with short-lived, signed Okta tokens bound directly to each registered agent in LiteLLM. Every request carries cryptographic proof of the calling application, the human subject when delegated, and the chain of agents that handed off the work.
+Moving identity into Okta changes the unit of trust from a shared secret to a short-lived, signed assertion. Each agent holds its own Okta app. When a human is in the loop, the token names both the agent and the human. When work crosses from one agent to another, Okta appends the new agent to the token instead of erasing the old one.
 
-## End-to-end run on a live Okta org
+## Watch a real run before opening the hood
 
-The recording below captures a real run against a live Okta org, a Linear workspace, an internal spend service, and `gpt-5.4-mini`. It walks through the gateway config, agent registration, two user prompts (one hitting Cross App Access, one delegating to a research subagent calling Linear), and the resulting spend log.
+Everything below comes from a live run against a real Okta org, a Linear workspace, an internal spend service, and `gpt-5.4-mini`. The recording shows the gateway config, agent registration, two user questions (one hitting Cross App Access, one delegating to a research subagent calling Linear), and the logs that landed in LiteLLM.
 
 <DemoVideo />
 
-## How the AI Gateway classifies and verifies Okta tokens
+## Inside the token: how the AI Gateway knows who is calling
 
-The agent sends its Okta access token in the `Authorization` header where a virtual key used to go.
+The agent sends its Okta access token in the `Authorization` header, in the exact slot a virtual key used to occupy.
 
 ```bash keep-model-ids
 curl https://litellm.example.com/v1/chat/completions \
@@ -51,83 +53,85 @@ curl https://litellm.example.com/v1/chat/completions \
   -d '{"model": "gpt-5.4-mini", "messages": [{"role": "user", "content": "What did my agents spend this week?"}]}'
 ```
 
-LiteLLM reads four structural claims (`cid`, `uid`, `sub`, and `act`) to classify every Okta access token into one of three shapes:
+Every Okta access token that reaches LiteLLM carries four structural claims: `cid`, `uid`, `sub`, and optionally `act`. LiteLLM reads those four fields before doing anything else, because their combination determines whether a human is in the room:
 
-- **`ClientCredentials` (`autonomous`):** `cid` is present, `uid` is absent, and `sub == cid`. Used by headless workers such as a nightly triage bot.
-- **`Person` (`delegated`):** `cid` and `uid` are present with no `act` claim. Issued when a human signs in through an Okta app bound directly to the agent.
-- **`Actor` (`delegated` with delegation chain):** `cid`, `uid`, and a nested RFC 8693 `act` object are present. Issued through OAuth token exchange when an assistant or subagent acts for a signed-in user.
+- **`ClientCredentials` (`autonomous`):** `cid` is present, `uid` is absent, and `sub == cid`. The agent is acting on its own, like a nightly triage worker.
+- **`Person` (`delegated`):** `cid` and `uid` are present with no `act` claim. A signed-in user invoked an Okta app bound directly to the agent.
+- **`Actor` (`delegated` with delegation chain):** `cid`, `uid`, and a nested RFC 8693 `act` object are all present. The agent obtained this token via OAuth token exchange on behalf of a signed-in user.
 
-Inspect each token shape and click any claim below to see the exact rule LiteLLM enforces on it.
+Click any token shape and claim below to trace how raw JWT fields map to the checks LiteLLM runs.
 
 <TokenInspector />
 
-### Request verification order
+### Five checks, and two traps they close
 
-LiteLLM runs five ordered checks on every request and stops at the first failure with HTTP `403` (or `503` if the identity policy store is unreachable):
+Once LiteLLM classifies the token, every request runs through five ordered checks. The first check that fails stops the request and returns HTTP `403` with the exact reason (or `503` if the policy store is unreachable).
 
-| Step | What LiteLLM checks | HTTP 403 reason on failure |
+| Step | What LiteLLM verifies | HTTP 403 reason on failure |
 | :--- | :--- | :--- |
-| **1. Signature, `iss`, `aud`** | Verifies the JWT against cached Okta JWKS keys and an opted-in issuer with an explicit audience | Invalid signature, issuer, or audience |
+| **1. Signature, `iss`, `aud`** | Validates the JWT against cached Okta JWKS keys and an opted-in issuer with an explicit audience | Invalid signature, issuer, or audience |
 | **2. Active & retired binding** | Resolves `(okta_org, cid)` or `act.sub` against active bindings and `retired_identities` | `Agent is disabled or no longer bound to an identity` / `Token does not match the registered Okta application` |
 | **3. Execution mode** | Confirms the token shape matches the agent's `autonomous`, `delegated`, or `both` setting | `Agent is not enabled for this execution mode` |
 | **4. Required scopes** | Confirms every entry in `required_scopes` appears in the token's `scp` array | `Token lacks the required scopes` |
 | **5. User & team grant** | Maps `uid` to an existing LiteLLM user and checks team access to the agent | `Select a team that grants access to this agent using x-litellm-team-id` |
 
-Two design choices prevent silent privilege escalation in production:
+The interesting engineering is in two edge cases that naive JWT gateways get wrong.
 
-**Permissions never union upward.** For delegated calls, LiteLLM verifies that the human user exists and belongs to a team granted access to that agent. Once verified, the call can use only the models and MCP access groups assigned to the agent's `object_permission`. An agent acting for a LiteLLM admin receives the agent's grants and nothing more.
+**First, permissions never union upward.** When a LiteLLM admin invokes a delegated assistant, LiteLLM verifies that the admin exists and belongs to a team granted access to that assistant. Then it discards the admin's broader permissions for the call. The request runs with the agent's `object_permission` (its granted models and MCP access groups) and nothing else. A prompt injection against a narrow assistant never inherits the caller's admin privileges.
 
-**Retired bindings fail closed.** Whenever you unbind an Okta app from an agent or rotate its binding, LiteLLM records `(provider, issuer, tenant_id, client_id)` in `retired_identities`. If a still-valid Okta token from a disabled or unbound app hits the gateway, LiteLLM matches the retired entry and returns `403` ("Agent is disabled or no longer bound to an identity") instead of letting the token fall through to ordinary user JWT auth.
+**Second, unbound apps fail closed.** Whenever you unbind an Okta app from an agent or rotate its binding, LiteLLM records `(provider, issuer, tenant_id, client_id)` in `retired_identities`. If a still-valid Okta JWT from that disabled or unbound app hits the gateway, LiteLLM catches the retired entry and returns `403`. Without that table, the token would look like an ordinary user JWT and silently fall through to normal user auth.
 
-## Multi-hop delegation and RFC 8693 actor chains
+## When one agent hands work to another
 
-When an assistant hands a task to a subagent, the subagent must never reuse the assistant's token as-is. Instead, the subagent sends the parent token plus its own client secret to Okta's token exchange endpoint. Okta mints a new token with the subagent as the outermost `act.sub` and nests the previous actors inside it.
+Multi-agent systems fail auditability at the first hand-off. If an assistant forwards its own token to a research subagent, the gateway sees the assistant's `cid` and loses sight of the subagent completely.
 
-LiteLLM parses nested `act` claims up to five hops deep, verifies that the outermost `act.sub` and `cid` both belong to the same active Okta binding (`client_id` or `workload_principal_id`), rejects any mode mismatch, and flattens the full chain newest-first into `agent_actor_chain`.
+Instead, the subagent performs a second OAuth token exchange with Okta, sending the parent token alongside its own client secret. Okta mints a fresh token with the subagent as the outermost `act.sub` and nests the assistant and the original chat app underneath it.
+
+LiteLLM walks nested RFC 8693 `act` claims up to five hops deep. It verifies that the outermost `act.sub` and `cid` point to the same active Okta binding (`client_id` or `workload_principal_id`), checks the subagent's execution mode, and flattens the chain newest-first into `agent_actor_chain`.
 
 <ActorChainExplorer />
 
-## Tool credential isolation across MCP servers
+## Stopping the agent's token at the gateway
 
-The agent's Okta token stops at the LiteLLM AI Gateway. Upstream MCP servers never receive it.
+Giving an agent a token that downstream tools also accept turns every agent into a confused deputy. If the agent can reach Linear or an internal billing service directly with its Okta JWT, the gateway loses control over what gets called.
 
-Each MCP server declares its own `auth_type` in `config.yaml`, and LiteLLM acquires the exact credential that server expects. The agent holds one short-lived Okta token; LiteLLM isolates every downstream credential behind the gateway boundary.
+In LiteLLM, the agent's Okta token terminates at the AI Gateway. Upstream MCP servers never see it. Each server declares its own `auth_type` in `config.yaml`, and LiteLLM acquires the credential that specific server expects.
 
 <ToolsAuthDiagram />
 
-In the recorded run, two MCP servers authenticated in two distinct ways without exposing either credential to the agent:
+In our recorded run, one user session crossed two different auth boundaries without handing the agent a single tool secret:
 
-1. **Linear (`auth_type: oauth2`, `authorization_code`):** Each user connects Linear once. When the research subagent calls `linear_peruser/list_issues`, LiteLLM attaches that user's stored Linear token so Linear enforces their workspace permissions.
-2. **Internal spend service (`auth_type: oauth2_id_jag`):** The service accepts tokens only from its own authorization server, which trusts Okta. LiteLLM sends the user's SSO ID token to Okta, receives an ID-JAG (Identity Assertion JWT Authorization Grant), and redeems it at the spend service's `/as/token` endpoint. No consent screen appears because the Okta admin already authorized the cross-app connection.
+1. **Linear (`auth_type: oauth2`, `authorization_code`):** Each engineer connects Linear once. When the research subagent calls `linear_peruser/list_issues`, LiteLLM attaches that engineer's stored Linear token so Linear enforces their workspace permissions.
+2. **Internal spend service (`auth_type: oauth2_id_jag`):** The service accepts tokens only from its own authorization server, which trusts Okta. LiteLLM sends the user's SSO ID token to Okta, gets back an ID-JAG (Identity Assertion JWT Authorization Grant), and redeems it at the spend service's `/as/token` endpoint. Because the Okta admin already approved the cross-app connection, the user never sees a consent screen.
 
-An agent can also use Cross App Access to authenticate to LiteLLM itself by posting an ID-JAG to `POST /token`. LiteLLM stamps the resulting credential with the agent ID and current binding `revision`, then rechecks the live agent and revision on every subsequent request.
+The same ID-JAG mechanism works in reverse too. An agent can post an ID-JAG to LiteLLM's `POST /token` to obtain a LiteLLM credential stamped with the agent ID and current binding `revision`. LiteLLM rechecks the live agent and revision on every subsequent call.
 
-## Audit trails and instant revocation
+## What lands in the log, and how you pull the plug
 
 Every model and MCP call writes five attribution fields into LiteLLM's spend log metadata: `actor_agent_id`, `billing_agent_id`, `agent_execution_mode`, `verified_human_user_id`, and `agent_actor_chain`.
 
-Explore the recorded session log below by agent or call type, and click any row to inspect its stored metadata.
+Filter the recorded session below by agent or call type, and click any row to inspect the exact metadata written to the log.
 
 <SessionLog />
 
-### Stopping a misbehaving agent immediately
+### The revocation gap, and how LiteLLM closes it
 
-Deactivating an app in Okta stops Okta from minting new tokens, but already-issued JWTs remain cryptographically valid until expiry because LiteLLM verifies signatures against cached Okta JWKS keys without calling Okta per request.
+Validating JWTs locally against cached Okta JWKS keys keeps the hot path fast, because LiteLLM never calls Okta per request. That speed creates a classic distributed-systems tradeoff: if you deactivate an app in Okta, Okta stops minting new tokens, but any token already issued stays cryptographically valid until it expires.
 
-To cut off an agent immediately, disable it in LiteLLM (or unbind its identity). Because LiteLLM checks the live binding and `revision` on every request, the agent's very next call returns `403`, whether it presents a cached Okta access token or a stamped ID-JAG session credential.
+To stop an agent immediately, disable it in LiteLLM (or unbind its identity). Because LiteLLM checks the live binding status and `revision` UUID on every request, the agent's very next call returns `403`, whether it sends a cached Okta JWT or a stamped ID-JAG session token.
 
-## Production setup in six steps
+## Set it up in six steps
 
-You need one Okta app per agent, two blocks in `config.yaml`, and two LiteLLM API calls.
+You need one Okta app per agent, two blocks in `config.yaml`, and two API calls.
 
 ### 1. Create the Okta authorization server and apps
 
-Create a custom authorization server under **Security -> API**. Configure an explicit audience for LiteLLM (for example `api://litellm`) and an agent scope (for example `litellm.agent`). Then create one Okta app per agent and note its `client_id`:
+Create a custom authorization server under **Security -> API**. Give it an explicit audience for LiteLLM (such as `api://litellm`) and an agent scope (such as `litellm.agent`). Then create one Okta app per agent and copy its `client_id`:
 
 - **Autonomous agents:** API Services app with the `client_credentials` grant.
 - **Delegated agents and subagents:** API Services app with the OAuth `token_exchange` grant. Users sign in through a separate web app (such as your chat UI), because Okta refuses token exchange between two web apps.
 
-### 2. Opt in the Okta issuer in `config.yaml`
+### 2. Opt in the Okta issuer
 
 ```yaml title="config.yaml"
 general_settings:
@@ -141,7 +145,7 @@ general_settings:
         user_id_jwt_field: uid
 ```
 
-`issuer` must use a custom Okta authorization server URL (`/oauth2/<id>`) and match the token's `iss`. LiteLLM rejects any Okta agent issuer that omits `audience`. Setting `user_id_jwt_field: uid` maps delegated calls by Okta user ID, so each user's LiteLLM `user_id` must match their Okta `uid`.
+`issuer` must be a custom Okta authorization server URL (`/oauth2/<id>`) matching the token's `iss`. LiteLLM rejects any Okta agent issuer that omits `audience`. Setting `user_id_jwt_field: uid` maps delegated calls by Okta user ID, so each person's LiteLLM `user_id` must match their Okta `uid`.
 
 ### 3. Register the agent and bind its Okta app
 
@@ -165,7 +169,7 @@ curl -X POST https://litellm.example.com/v1/agents \
   }'
 ```
 
-The agent's Okta client secret never leaves the agent runtime or touches LiteLLM. LiteLLM requires at least one granted model on an Okta-bound agent. You can also configure the same binding in the Admin UI under **Agents -> Add New Agent -> Agent Identity (Okta)**.
+The agent's Okta client secret never leaves the agent runtime or reaches LiteLLM. LiteLLM requires at least one granted model on an Okta-bound agent. You can create the same binding in the Admin UI under **Agents -> Add New Agent -> Agent Identity (Okta)**.
 
 ### 4. Grant the agent to the user's team
 
@@ -184,7 +188,7 @@ curl -X POST https://litellm.example.com/team/update \
   }'
 ```
 
-### 5. Configure isolated MCP tool credentials
+### 5. Wire up isolated MCP servers
 
 ```yaml title="config.yaml"
 mcp_servers:
@@ -213,47 +217,27 @@ mcp_servers:
     access_groups: ["agent-tools"]
 ```
 
-An `oauth2_id_jag` server requires SSO on the gateway so LiteLLM holds each user's SSO ID token, and its `audience` must match the target service's authorization server issuer. See the [MCP ID-JAG guide](https://docs.litellm.ai/docs/mcp_id_jag) for every field.
+An `oauth2_id_jag` server requires SSO on the gateway so LiteLLM holds each user's SSO ID token, and its `audience` must match the target service's authorization server issuer. The [MCP ID-JAG guide](https://docs.litellm.ai/docs/mcp_id_jag) documents each field.
 
-### 6. Send a call and verify attribution
+### 6. Send a request and check the Logs page
 
-Call `/v1/chat/completions` or an MCP endpoint with `Authorization: Bearer $OKTA_ACCESS_TOKEN`, then open **Logs** in the LiteLLM UI. Confirm `actor_agent_id`, `agent_execution_mode`, `verified_human_user_id`, and `agent_actor_chain` appear in the request metadata.
-
-## Key Takeaways
-
-- Each agent authenticates with its own Okta application; LiteLLM issues no static virtual keys to rotate or leak.
-- Every request passes five fail-closed checks (JWKS/`iss`/`aud`, active and retired binding, execution mode, required scopes, and user/team grant) and returns HTTP `403` with the exact failure reason.
-- Delegated agents never inherit a user's broader permissions; an agent acting for an admin stays bounded to its own `object_permission` grants.
-- RFC 8693 `act` chains are verified up to five hops deep and logged newest-first alongside `actor_agent_id` and `verified_human_user_id`.
-- Disabling an agent in LiteLLM blocks its next request immediately, even before cached Okta JWTs expire.
+Call `/v1/chat/completions` or an MCP endpoint with `Authorization: Bearer $OKTA_ACCESS_TOKEN`, then open **Logs** in the LiteLLM UI. You will see `actor_agent_id`, `agent_execution_mode`, `verified_human_user_id`, and `agent_actor_chain` populated on the request.
 
 ---
 
 ## Frequently Asked Questions
 
-### Does Okta token verification call Okta on every request?
+### Does LiteLLM call Okta on every request?
 
-No. LiteLLM caches Okta's JWKS signing keys and validates JWT signatures locally on the gateway hot path. Active binding status, execution mode, and team grants are checked against LiteLLM's policy state on every request so disabling an agent takes effect immediately.
-
-### What happens if a disabled agent sends an unexpired Okta JWT?
-
-LiteLLM checks the `retired_identities` table in addition to active bindings. Even if the Okta token signature is still valid and unexpired, the request fails closed with HTTP `403` ("Agent is disabled or no longer bound to an identity") rather than falling back to regular user JWT authentication.
+No. LiteLLM caches Okta's JWKS keys and verifies token signatures locally. Active binding status, execution mode, and team grants are checked against LiteLLM's own policy state on every call so disabling an agent takes effect immediately.
 
 ### How deep can subagent delegation chains go?
 
-LiteLLM parses nested RFC 8693 `act` claims up to five actors deep. It verifies that the outermost `act.sub` matches both the token's `cid` and an active Okta agent binding, and writes the full chain newest-first into `agent_actor_chain`.
+Up to five actors deep. LiteLLM walks nested RFC 8693 `act` claims, verifies that the outermost `act.sub` matches both `cid` and an active Okta binding, and logs the full chain newest-first in `agent_actor_chain`.
 
 ### Is Okta agent identity available in LiteLLM OSS?
 
-Okta agent identity builds on LiteLLM's [JWT auth](https://docs.litellm.ai/docs/proxy/token_auth), which is part of [LiteLLM Enterprise](https://litellm.ai/enterprise). Enterprise adds SSO/SCIM, Okta and Entra managed agent identities, air-gapped deployment, and 24/7 SLA support on top of LiteLLM OSS (Apache 2.0).
-
----
-
-## Conclusion
-
-Production AI Gateway infrastructure needs cryptographic identity per agent, strict least-privilege enforcement, and instant revocation without rotating shared secrets across fleets. Binding Okta applications directly to LiteLLM agents isolates downstream MCP credentials, blocks privilege escalation, and records every human and subagent hop in the spend log.
-
-For teams running multi-agent workloads under strict audit and compliance requirements, [LiteLLM Enterprise](https://litellm.ai/enterprise) provides managed agent identity, SSO/SCIM, and policy controls out of the box.
+Okta agent identity builds on LiteLLM's [JWT auth](https://docs.litellm.ai/docs/proxy/token_auth), which is part of [LiteLLM Enterprise](https://litellm.ai/enterprise).
 
 ## Recommended Reading
 

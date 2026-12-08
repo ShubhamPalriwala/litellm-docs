@@ -82,7 +82,7 @@ const OVERVIEW_MODES = {
     label: 'Delegated',
     badge: 'delegated · uid + cid',
     summary:
-      'A signed-in user prompts the agent. The agent exchanges the user token with Okta for its own delegated JWT, and LiteLLM enforces only the agent grants.',
+      "A signed-in user prompts the agent. The agent exchanges the user's token with Okta for its own delegated JWT, and LiteLLM enforces only the agent's grants.",
     agentTitle: 'Your agent',
     agentSub: 'Own Okta app',
     userArrow: 'prompts',
@@ -777,7 +777,7 @@ const TOOL_MODES = {
     label: 'Per-user OAuth (Linear)',
     badge: 'auth_type: oauth2 · authorization_code',
     summary:
-      'Each person connects Linear once via OAuth. When the research subagent invokes linear_peruser/list_issues, LiteLLM attaches that person Linear token so Linear enforces their exact workspace permissions.',
+      "Each engineer connects Linear once via OAuth. When the subagent calls linear_peruser/list_issues, LiteLLM attaches that user's Linear token so Linear enforces their exact workspace permissions.",
     lanes: [
       {key: 'agent', label: 'Subagent'},
       {key: 'gw', label: 'LiteLLM', v: 'key'},
@@ -806,7 +806,7 @@ const TOOL_MODES = {
     ],
     steps: [
       {n: 1, from: 'agent', to: 'gw', label: 'calls internal MCP tool', note: 'with its Okta token'},
-      {n: 2, from: 'gw', to: 'okta', label: 'client_credentials grant', note: 'using LiteLLM own Okta app', v: 'a'},
+      {n: 2, from: 'gw', to: 'okta', label: 'client_credentials grant', note: "using LiteLLM's own Okta app", v: 'a'},
       {from: 'okta', to: 'gw', back: true, label: 'service access token'},
       {n: 3, from: 'gw', to: 'svc', label: 'forwards MCP call with service token', v: 'ok'},
       {from: 'svc', to: 'gw', back: true, label: 'tool response'},
@@ -854,7 +854,7 @@ export function ToolsAuthDiagram() {
         </div>
       </div>
       <figcaption>
-        The agent Okta token terminates at the LiteLLM AI Gateway. Switch tabs to inspect how LiteLLM obtains per-tool credentials for each MCP server.
+        The agent's Okta token stops at the LiteLLM AI Gateway. Switch tabs to inspect how LiteLLM obtains per-tool credentials for each MCP server.
       </figcaption>
     </figure>
   );
