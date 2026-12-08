@@ -12,7 +12,7 @@ tags: [agents, identity, okta, mcp, ai-gateway]
 hide_table_of_contents: false
 ---
 
-import {OverviewDiagram, DemoVideo, ChecksDiagram, ActorChainDiagram, ToolsDiagram, SpendQuestionDiagram, SessionLog, TicketRun} from './diagrams';
+import {OverviewDiagram, DemoVideo, ChecksDiagram, ActorChainDiagram, ToolsDiagram, SpendQuestionDiagram, SessionLog, HandOffDiagram} from './diagrams';
 
 Your AI agents can now sign in to LiteLLM with Okta.
 
@@ -42,7 +42,7 @@ This film is a real run on a real Okta org, with our Linear workspace and `gpt-5
 
 ## How an agent proves who it is
 
-The agent sends its Okta token in the `Authorization` header, where a virtual key used to go. Nothing else changes on the agent's side.
+The agent sends its Okta token in the `Authorization` header, where a virtual key used to go.
 
 ```bash
 curl https://litellm.example.com/v1/chat/completions \
@@ -95,9 +95,9 @@ When an agent hands work to a subagent, the subagent gets its own token. That to
 
 The subagent sends Okta the token it was handed, plus its own client secret. Okta returns a new token with the subagent added to `act`. LiteLLM checks the newest agent in `act` against the subagent's registration, accepts up to five agents in the chain, and logs the whole chain.
 
-In our run, the assistant handed a Linear ticket lookup to a research subagent. Step 3 is the subagent's token exchange:
+In our run, the assistant handed a Linear ticket lookup to a research subagent:
 
-<TicketRun />
+<HandOffDiagram />
 
 <ActorChainDiagram />
 
