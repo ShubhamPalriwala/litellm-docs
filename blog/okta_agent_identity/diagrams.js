@@ -73,7 +73,7 @@ export function OverviewDiagram() {
     <Fig
       viewBox="0 0 760 400"
       label="1, the person signs in with Okta. 2, the person asks your agent for something. 3, the agent asks Okta for a token and gets one back. 4, the agent sends that token to the LiteLLM AI Gateway as a Bearer token. 5, LiteLLM checks the token's signature against Okta. When every check passes, the call reaches the models and MCP tools granted to the agent. Every call is written to the spend log with the agent and the person."
-      caption="Okta issues every identity, and LiteLLM checks it on every call. The agent holds an Okta token, never a LiteLLM key, and can only use the models and tools granted to it.">
+      caption="Okta issues every identity, and LiteLLM checks it on every call. The agent can use only the models and tools granted to it.">
       <Markers id={id} />
 
       <Box x={190} y={20} w={180} h={64} />

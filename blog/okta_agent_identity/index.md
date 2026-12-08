@@ -1,11 +1,11 @@
 ---
 slug: okta-agent-identity
 title: "Okta agent identity on the LiteLLM AI Gateway"
-subtitle: "Each agent signs in with its own Okta app. Every call is checked, and every log entry names the agent and the person it acted for."
+subtitle: "Each agent signs in with its own Okta app. LiteLLM checks every call and logs the agent and the person it acted for."
 date: 2026-12-15T09:00:00
 authors:
   - shrey
-description: "Your AI agents sign in to the LiteLLM AI Gateway with Okta instead of virtual keys. LiteLLM checks every model and MCP call, and every log entry names the agent and the person it acted for."
+description: "Your AI agents sign in to the LiteLLM AI Gateway with Okta instead of virtual keys. LiteLLM checks every model and MCP call and logs the agent and the person it acted for."
 image: ./hero.png
 image_alt: "Okta agent identity on LiteLLM: Okta above the LiteLLM gateway, with three agents connected to it"
 tags: [agents, identity, okta, mcp, ai-gateway]
@@ -16,33 +16,33 @@ import {OverviewDiagram, DemoVideo, ChecksDiagram, ActorChainDiagram, ToolsDiagr
 
 Your AI agents can now sign in to LiteLLM with Okta.
 
-Each agent gets its own identity, from its own Okta app. LiteLLM checks that identity on every model and MCP call. And every log entry says which agent made the call, and which person it was working for.
+Each agent has its own Okta app. LiteLLM checks the agent's Okta token on every model and MCP call. Each log entry names the agent and the person it acted for.
 
-A virtual key only proves the caller holds it. It can't say who the agent is acting for, and once a team runs more than a few agents, that's the question you need answered.
-
-So three things change:
-
-- **Agents have identities, not keys.** An agent is its Okta app. There's no LiteLLM key to issue, rotate or leak.
-- **Every call is checked.** LiteLLM checks who signed the token, which agent sent it, and who it's for. If anything is off, the call gets a 403 that says why.
-- **Every call is attributed.** The log names the agent, the person, and every agent that handed it the work.
-
-Turning an agent off is one switch in LiteLLM: disable it, and its next call gets a 403. You can also deactivate its Okta app, and Okta stops issuing it tokens. A token Okta already issued keeps working until it expires. LiteLLM checks tokens against Okta's signing keys, which it caches, so Okta isn't on the path of every model call. When you need an agent stopped now, disable it in LiteLLM.
-
-It ships in the upcoming LiteLLM v1.114.0 release.
+Okta agent identity ships in the upcoming LiteLLM v1.114.0 release.
 
 <OverviewDiagram />
 
 {/* truncate */}
 
+## Why virtual keys fall short
+
+A virtual key only proves the caller holds it. It can't say which agent is calling, or which person the agent is acting for.
+
+With Okta agent identity:
+
+- **Each agent has its own identity.** The agent is its Okta app. LiteLLM issues it no key to rotate or leak.
+- **Every call is checked.** LiteLLM checks who signed the token, which agent sent it, and who it's for. A failed check returns a 403 with the reason.
+- **Every call is logged with the agent and the person.** For a subagent, the log also lists every agent that handed it the work.
+
 ## See it run
 
-Here's a real run, start to finish, in under five minutes. A real Okta org, our own Linear workspace, `gpt-5.4-mini`. First the setup, then an assistant agent answering two questions for a signed-in person, then the logs.
+This film is a real run on a real Okta org, with our Linear workspace and `gpt-5.4-mini`. It shows the setup, then an assistant agent answering two questions for a signed-in person, then the logs.
 
 <DemoVideo />
 
 ## How an agent proves who it is
 
-The agent sends its Okta token where a virtual key used to go. That's the whole change on the agent's side.
+The agent sends its Okta token in the `Authorization` header, where a virtual key used to go. Nothing else changes on the agent's side.
 
 ```bash
 curl https://litellm.example.com/v1/chat/completions \
@@ -51,7 +51,7 @@ curl https://litellm.example.com/v1/chat/completions \
   -d '{"model": "gpt-5.4-mini", "messages": [{"role": "user", "content": "What did my agents spend this week?"}]}'
 ```
 
-An Okta access token is a JWT: a JSON document your Okta authorization server signs. Here's the one our assistant agent sent, with the IDs swapped for examples:
+An Okta access token is a JWT: a JSON document signed by your Okta authorization server. This is the token our assistant agent sent, with the IDs replaced by examples:
 
 ```json
 {
@@ -67,35 +67,35 @@ An Okta access token is a JWT: a JSON document your Okta authorization server si
 
 LiteLLM reads five things from it:
 
-- **Who signed it?** `iss` is the Okta authorization server that signed it, and `aud` is who it was issued for. Both must match an issuer you configured.
-- **Which agent is calling?** `cid` is the client ID of the agent's Okta app. That's how LiteLLM finds the agent.
-- **Who is it working for?** `uid` is the person's Okta user ID. LiteLLM looks up the LiteLLM user with that ID.
-- **What may it do?** `scp` is the scopes Okta granted. It has to include every scope you required for the agent.
-- **Who handed it the work?** `act` is the chain of agents. Here, the chat app the person signed in to handed the work to the assistant.
+- **Who signed it?** `iss` is the Okta authorization server that signed the token. `aud` is the audience it was issued for. Both must match an issuer you configured.
+- **Which agent is calling?** `cid` is the client ID of the agent's Okta app. LiteLLM finds the registered agent by it.
+- **Who is it acting for?** `uid` is the person's Okta user ID. LiteLLM looks up the LiteLLM user with that ID.
+- **What may it do?** `scp` lists the scopes Okta granted. It must include every scope you required for the agent.
+- **Who handed it the work?** `act` lists the agents the work passed through. In this token, the chat app the person signed in to handed the work to the assistant.
 
-Where did the assistant get this token? The person signed in to a chat app with Okta. The assistant took that sign-in token, added its own client secret, and asked Okta for a token of its own. That's OAuth token exchange. Okta's answer names the assistant in `cid` and the person in `uid`.
+The assistant got this token through OAuth token exchange. The person signed in to a chat app with Okta. The assistant sent that sign-in token and its own client secret to Okta. Okta returned a new token with the assistant in `cid` and the person in `uid`.
 
-Then LiteLLM runs five checks, in order. The first one that fails stops the call with a 403 and says why:
+LiteLLM runs five checks, in order. The first one that fails returns a 403 with its reason:
 
 <ChecksDiagram />
 
-A call that passes can only use what you granted the agent: its models and its MCP servers. The person has to have access to the agent, but their own access never adds to it. An agent working for an admin is still just the agent. Its grants are the most it can ever do, no matter who it's working for.
+A call that passes can use only the models and MCP servers you granted the agent. The person must have access to the agent, but the person's own access never adds to the agent's. An agent acting for an admin gets the agent's grants and nothing more.
 
-Not every agent works for a person, so each agent has an execution mode:
+Some agents act for a person and some act alone, so each agent has an execution mode:
 
-- **`autonomous`**: the agent works as itself, like a nightly triage bot. It gets its token from Okta with its own client ID and secret, so the token has no `uid` and no `act`.
-- **`delegated`**: the agent works for a signed-in person. Its token must name the person in `uid`.
-- **`both`**: the agent can do either.
+- **`autonomous`**: the agent acts as itself, such as a nightly triage bot. It gets its token with its own client ID and secret, so the token has no `uid` and no `act`.
+- **`delegated`**: the agent acts for a signed-in person. Its token must name the person in `uid`.
+- **`both`**: the agent may do either.
 
-The token has to match the mode. If an `autonomous` agent shows up with a person's token, LiteLLM refuses it with "Agent is not enabled for this execution mode".
+LiteLLM refuses a token that doesn't fit the mode. An `autonomous` agent that sends a person's token gets "Agent is not enabled for this execution mode".
 
 ## What happens when an agent hands off work
 
-Agents hand work to other agents. When one does, the subagent gets its own token, and that token remembers everyone who came before it.
+When an agent hands work to a subagent, the subagent gets its own token. That token lists every agent before it.
 
-The subagent sends Okta the token it was handed, plus its own client secret. Okta sends back a new token with the subagent added to `act`. LiteLLM checks the newest agent in that chain against the subagent's registration, accepts up to five agents, and logs the whole chain.
+The subagent sends Okta the token it was handed, plus its own client secret. Okta returns a new token with the subagent added to `act`. LiteLLM checks the newest agent in `act` against the subagent's registration, accepts up to five agents in the chain, and logs the whole chain.
 
-In our run, the assistant handed a Linear ticket lookup to a research subagent. Step 3 is the hand-off:
+In our run, the assistant handed a Linear ticket lookup to a research subagent. Step 3 is the subagent's token exchange:
 
 <Screenshot
   src="/img/blog/okta-agent-identity/subagent-run.png"
@@ -105,44 +105,48 @@ In our run, the assistant handed a Linear ticket lookup to a research subagent. 
 
 <ActorChainDiagram />
 
-So a call in the log doesn't just show the subagent. It shows the subagent, the assistant that sent it, and the app the person started in.
+The log entry for each subagent call names the subagent, the assistant that sent it, and the chat app the person started in.
 
 ## How agents reach your tools
 
-The agent's Okta token never leaves LiteLLM. Your MCP servers never see it.
+The agent's Okta token stops at LiteLLM. Your MCP servers never see it.
 
-Each server's `auth_type` tells LiteLLM which credential that server wants, and LiteLLM gets it. The agent holds one token. LiteLLM holds the rest.
+Each server's `auth_type` tells LiteLLM which credential the server expects, and LiteLLM gets that credential. The agent holds one token. LiteLLM holds the rest.
 
 <ToolsDiagram />
 
 Our run used two servers:
 
-- **Linear, with per-user OAuth.** Each person connects their own Linear account once. After that, LiteLLM calls Linear with that person's Linear token, so Linear sees the person, not a shared key.
-- **An internal spend service, with Cross App Access.** The service only trusts tokens from its own authorization server, and that server trusts Okta. So LiteLLM asks Okta for an ID-JAG (identity assertion JWT authorization grant) for the person, and trades it at the service for the service's own token.
+- **Linear, with per-user OAuth.** Each person connects their Linear account once. LiteLLM then calls Linear with that person's Linear token, so Linear sees which person made each call.
+- **An internal spend service, with Cross App Access.** The service accepts only tokens from its own authorization server, which trusts Okta. LiteLLM asks Okta for an ID-JAG (identity assertion JWT authorization grant) for the person. It sends the ID-JAG to the service's authorization server and gets back a token for the service.
 
 <SpendQuestionDiagram />
 
-Nobody saw a consent screen in steps 2 and 3. Your Okta admin already allowed LiteLLM to reach that service, so Okta vouches for the person directly.
+Steps 2 and 3 show no consent screen, because your Okta admin already allowed LiteLLM to connect to the service.
 
-Agents can use Cross App Access to sign in to LiteLLM itself, too. The agent sends an ID-JAG to LiteLLM's `POST /token` and gets back a LiteLLM credential, and LiteLLM rechecks the agent's registration on every request made with it. The [ID-JAG guide](https://docs.litellm.ai/docs/proxy/id_jag/overview) covers the setup.
+An agent can also use Cross App Access to sign in to LiteLLM itself. The agent sends an ID-JAG to LiteLLM's `POST /token` and gets back a LiteLLM credential. LiteLLM rechecks the agent's registration on every request made with that credential. The [ID-JAG guide](https://docs.litellm.ai/docs/proxy/id_jag/overview) covers the setup.
 
 ## What lands in your logs
 
-Every call an agent makes is logged with the agent, the person, and the chain in between.
+LiteLLM logs every agent call with the agent, the person, and the agents in between.
 
-Here's our run: one chat, one session in LiteLLM's Logs page.
+This is one chat from our run, as one session in LiteLLM's Logs page:
 
 <SessionLog />
 
 Each log entry stores five fields in its metadata:
 
 - `actor_agent_id`: the LiteLLM agent that made the call.
-- `billing_agent_id`: the agent the call's cost is attributed to.
+- `billing_agent_id`: the agent the call's cost is charged to.
 - `agent_execution_mode`: `autonomous` or `delegated`.
-- `verified_human_user_id`: the LiteLLM user the agent worked for.
+- `verified_human_user_id`: the LiteLLM user the agent acted for.
 - `agent_actor_chain`: the Okta client IDs of every agent the call passed through, newest first.
 
-Which agent spent this, and for whom? Now that's one look at the log.
+## Turning an agent off
+
+Disable the agent in LiteLLM, and its next call gets a 403.
+
+You can also deactivate the agent's Okta app, and Okta stops issuing it tokens. A token Okta already issued keeps working until it expires, because LiteLLM caches Okta's signing keys and checks each token without calling Okta. To stop an agent now, disable it in LiteLLM.
 
 ## Set it up
 
@@ -268,4 +272,4 @@ Call LiteLLM with the agent's Okta token, then open the request in the Logs page
 
 Okta agent identity builds on LiteLLM's [JWT auth](https://docs.litellm.ai/docs/proxy/token_auth), which is part of [LiteLLM Enterprise](https://litellm.ai/enterprise). Agents that aren't bound to Okta keep working with their virtual keys. Microsoft Entra agent identities work the same way: register the agent with `"provider": "microsoft_entra"`.
 
-Start with one agent. Add the issuer block, register it, and send one request with its Okta token. Then open the Logs page. You'll see the agent's name, and the person it worked for.
+Start with one agent: add the issuer block, register the agent, and send one request with its Okta token. The Logs page shows the agent and the person it acted for.
