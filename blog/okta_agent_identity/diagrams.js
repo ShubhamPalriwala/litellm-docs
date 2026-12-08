@@ -80,34 +80,40 @@ const Step = ({x, y, n, v}) => (
 const OVERVIEW_MODES = {
   delegated: {
     label: 'Delegated',
-    badge: 'mode: delegated · uid + cid',
+    badge: 'delegated · uid + cid',
     summary:
-      'A signed-in user invokes the agent. The agent exchanges the user token with Okta for a delegated access token carrying cid and uid. LiteLLM verifies both the agent and the user, then enforces only the agent grants.',
-    agentLines: ['Exchanges user token', 'with Okta (no virtual key)'],
-    tokenLabel: 'Bearer (cid + uid)',
-    logLines: ['actor_agent_id +', 'verified_human_user_id'],
+      'A signed-in user prompts the agent. The agent exchanges the user token with Okta for its own delegated JWT, and LiteLLM enforces only the agent grants.',
+    agentTitle: 'Your agent',
+    agentSub: 'Own Okta app',
+    userArrow: 'prompts',
+    oktaReq: 'token exchange',
+    logSub: 'Agent + human user',
     showPerson: true,
     showSubagent: false,
   },
   autonomous: {
     label: 'Autonomous',
-    badge: 'mode: autonomous · sub == cid',
+    badge: 'autonomous · client_credentials',
     summary:
-      'A background worker runs with no human in the loop. It requests a client_credentials token directly from Okta (sub == cid, no uid). LiteLLM checks its active binding and grants, then logs the agent alone.',
-    agentLines: ['Client credentials grant', 'directly against Okta'],
-    tokenLabel: 'Bearer (sub == cid)',
-    logLines: ['actor_agent_id +', 'mode: autonomous'],
+      'A background worker runs with no human in the loop. It fetches a client_credentials JWT directly from Okta, and LiteLLM verifies its binding and grants.',
+    agentTitle: 'Worker agent',
+    agentSub: 'Client credentials',
+    userArrow: '',
+    oktaReq: 'client creds',
+    logSub: 'Agent only',
     showPerson: false,
     showSubagent: false,
   },
   subagent: {
-    label: 'Subagent hand-off',
-    badge: 'mode: delegated · nested act chain',
+    label: 'Subagent',
+    badge: 'delegated · nested act chain',
     summary:
-      'The assistant passes its token to a research subagent. The subagent runs a second Okta token exchange with its own client secret, appending itself to act. LiteLLM checks the outermost actor and logs the full chain.',
-    agentLines: ['Exchanges parent token,', 'adds itself to act.sub'],
-    tokenLabel: 'Bearer (act + uid)',
-    logLines: ['agent_actor_chain[0..N]', '+ verified_human_user_id'],
+      'The assistant passes its token to a subagent. The subagent runs a second Okta token exchange, adding itself to act, and LiteLLM logs the full delegation chain.',
+    agentTitle: 'Subagent',
+    agentSub: 'Adds itself to act',
+    userArrow: 'hand-off',
+    oktaReq: 'token exchange',
+    logSub: 'Full actor chain + user',
     showPerson: true,
     showSubagent: true,
   },
@@ -122,7 +128,7 @@ export function OverviewDiagram() {
     <figure className={s.fig}>
       <div className={s.card}>
         <div className={s.bar}>
-          <span className={s.barTitle}>Architecture · switch execution path</span>
+          <span className={s.barTitle}>Architecture · switch flow</span>
           <div className={s.pills} role="tablist" aria-label="Execution path">
             {Object.entries(OVERVIEW_MODES).map(([key, item]) => (
               <button
@@ -141,113 +147,118 @@ export function OverviewDiagram() {
         <div className={cx('scroll', 'dots')}>
           <svg
             className={s.svg}
-            viewBox="0 0 760 404"
+            viewBox="0 0 840 364"
             role="img"
             aria-label={`Okta agent identity architecture in ${cfg.label} mode`}>
             <Markers id={id} />
 
-            {/* Okta */}
-            <Box x={200} y={20} w={190} h={64} />
-            <Lines x={216} y={47} lines={['Okta']} cls={['t']} />
-            <Lines x={216} y={67} lines={['Custom auth server + JWKS']} />
+            {/* Top: Okta */}
+            <Box x={286} y={20} w={228} h={62} />
+            <text x={400} y={46} className={s.t} textAnchor="middle">
+              Okta
+            </text>
+            <text x={400} y={66} className={s.s} textAnchor="middle">
+              Custom auth server · JWKS
+            </text>
 
-            {/* Person */}
-            <Box x={18} y={166} w={132} h={78} v={cfg.showPerson ? 'box' : 'boxDim'} />
-            <Lines x={34} y={195} lines={['Signed-in user']} cls={[cfg.showPerson ? 't' : 's']} />
-            <Lines
-              x={34}
-              y={216}
-              lines={cfg.showPerson ? ['Okta SSO session'] : ['Not in the loop']}
-            />
+            {/* Spine left: User */}
+            <Box x={20} y={154} w={128} h={72} v={cfg.showPerson ? 'box' : 'boxDim'} />
+            <text x={84} y={184} className={cfg.showPerson ? s.t : s.s} textAnchor="middle">
+              {cfg.showSubagent ? 'Assistant' : 'User'}
+            </text>
+            <text x={84} y={206} className={s.s} textAnchor="middle">
+              {cfg.showPerson ? (cfg.showSubagent ? 'Parent agent' : 'Okta SSO') : 'Not in loop'}
+            </text>
 
-            {/* Agent */}
-            <Box x={200} y={156} w={190} h={98} v={cfg.showSubagent ? 'warnBox' : 'box'} />
-            <Lines
-              x={216}
-              y={184}
-              lines={[cfg.showSubagent ? 'Research subagent' : 'Your agent']}
-              cls={['t', cfg.showSubagent && 'warn']}
-            />
-            <Lines x={216} y={205} lines={cfg.agentLines} />
-            {cfg.showSubagent && (
-              <text x={216} y={242} className={cx('mS', 'warn')}>
-                handed off by assistant
-              </text>
-            )}
+            {/* Spine center-left: Agent */}
+            <Box x={224} y={148} w={164} h={84} v={cfg.showSubagent ? 'warnBox' : 'box'} />
+            <text
+              x={306}
+              y={182}
+              className={cx('t', cfg.showSubagent && 'warn')}
+              textAnchor="middle">
+              {cfg.agentTitle}
+            </text>
+            <text x={306} y={205} className={s.s} textAnchor="middle">
+              {cfg.agentSub}
+            </text>
 
-            {/* LiteLLM AI Gateway */}
-            <Box x={516} y={146} w={226} h={118} v="key" />
-            <Lines x={532} y={175} lines={['LiteLLM AI Gateway']} cls={['t', 'a']} />
-            <Lines
-              x={532}
-              y={198}
-              lines={['5-check token gate', 'Enforces agent grants only', 'Terminates Okta token']}
-              step={19}
-            />
+            {/* Spine center-right: LiteLLM AI Gateway */}
+            <Box x={474} y={142} w={180} h={96} v="key" />
+            <text x={564} y={174} className={cx('t', 'a')} textAnchor="middle">
+              LiteLLM Gateway
+            </text>
+            <text x={564} y={196} className={s.s} textAnchor="middle">
+              Checks token &amp; grants
+            </text>
+            <text x={564} y={216} className={s.s} textAnchor="middle">
+              Terminates Okta JWT
+            </text>
 
-            {/* Models & MCP tools */}
-            <Box x={516} y={314} w={226} h={76} v="okBox" />
-            <Lines x={532} y={343} lines={['Models and MCP tools']} cls={['t', 'ok']} />
-            <Lines x={532} y={365} lines={['Per-tool creds minted here']} />
+            {/* Spine right: Models & MCP */}
+            <Box x={712} y={154} w={112} h={72} v="okBox" />
+            <text x={768} y={184} className={cx('t', 'ok')} textAnchor="middle">
+              Models
+            </text>
+            <text x={768} y={206} className={s.s} textAnchor="middle">
+              &amp; MCP tools
+            </text>
 
-            {/* Spend log */}
-            <Box x={200} y={314} w={190} h={76} />
-            <Lines x={216} y={341} lines={['Audit & spend log']} cls={['t']} />
-            <Lines x={216} y={362} lines={cfg.logLines} step={16} />
+            {/* Bottom: Audit & Spend Log */}
+            <Box x={464} y={284} w={200} h={62} />
+            <text x={564} y={310} className={s.t} textAnchor="middle">
+              Audit &amp; Spend Log
+            </text>
+            <text x={564} y={330} className={s.s} textAnchor="middle">
+              {cfg.logSub}
+            </text>
 
             {/* Wires */}
-            <Wire d="M84 166V52H196" id={id} dim={!cfg.showPerson} />
             {cfg.showPerson && (
               <>
-                <Step x={84} y={108} n={1} />
-                <text x={98} y={112} className={cx('s', 'halo')}>
-                  SSO sign-in
+                <Wire d="M84 152V51H282" id={id} />
+                <text x={96} y={102} className={cx('s', 'halo')}>
+                  {cfg.showSubagent ? 'parent token' : 'SSO sign-in'}
+                </text>
+
+                <Wire d="M148 190H220" id={id} />
+                <text x={184} y={178} className={s.s} textAnchor="middle">
+                  {cfg.userArrow}
                 </text>
               </>
             )}
 
-            <Wire d="M150 205H196" id={id} dim={!cfg.showPerson} />
-            {cfg.showPerson && (
-              <>
-                <Step x={173} y={187} n={2} />
-                <text x={173} y={228} className={s.s} textAnchor="middle">
-                  {cfg.showSubagent ? 'hand-off' : 'prompts'}
-                </text>
-              </>
-            )}
-
-            <Wire d="M250 154V88" id={id} />
-            <Step x={250} y={120} n={cfg.showPerson ? 3 : 1} />
-            <text x={236} y={124} className={cx('s', 'halo')} textAnchor="end">
-              {cfg.showPerson ? 'token exchange' : 'client creds'}
+            {/* Agent <-> Okta */}
+            <Wire d="M312 146V86" id={id} />
+            <text x={302} y={120} className={cx('s', 'halo')} textAnchor="end">
+              {cfg.oktaReq}
             </text>
-            <Wire d="M336 88V152" id={id} v="m" dashed />
-            <text x={346} y={124} className={cx('s', 'halo')}>
-              signed JWT
+            <Wire d="M348 86V144" id={id} v="m" dashed />
+            <text x={358} y={120} className={cx('s', 'halo')}>
+              JWT
             </text>
 
-            <Wire d="M390 205H512" id={id} v="a" />
-            <Step x={410} y={187} n={cfg.showPerson ? 4 : 2} />
-            <text x={425} y={191} className={s.s}>
-              API / MCP call
-            </text>
-            <text x={452} y={225} className={cx('mS', 'a')} textAnchor="middle">
-              {cfg.tokenLabel}
+            {/* Agent -> Gateway */}
+            <Wire d="M388 190H470" id={id} v="a" />
+            <text x={429} y={178} className={cx('s', 'a')} textAnchor="middle">
+              Okta JWT
             </text>
 
-            <Wire d="M629 144V52H394" id={id} v="m" dashed />
-            <Step x={460} y={38} n={cfg.showPerson ? 5 : 3} />
-            <text x={474} y={42} className={s.s}>
-              verify via cached JWKS
+            {/* Gateway -> Okta JWKS */}
+            <Wire d="M564 140V51H518" id={id} v="m" dashed />
+            <text x={576} y={98} className={s.s}>
+              cached JWKS
             </text>
 
-            <Wire d="M629 264V310" id={id} v="ok" />
-            <text x={641} y={292} className={cx('s', 'ok')}>
-              all 5 checks pass
+            {/* Gateway -> Models & MCP */}
+            <Wire d="M654 190H708" id={id} v="ok" />
+            <text x={681} y={178} className={cx('s', 'ok')} textAnchor="middle">
+              allow
             </text>
 
-            <Wire d="M516 244H456V352H394" id={id} />
-            <text x={464} y={302} className={s.s}>
+            {/* Gateway -> Spend Log */}
+            <Wire d="M564 238V280" id={id} />
+            <text x={576} y={264} className={s.s}>
               every call
             </text>
           </svg>
@@ -259,7 +270,7 @@ export function OverviewDiagram() {
         </div>
       </div>
       <figcaption>
-        Switch modes above to compare delegated, autonomous, and multi-hop subagent requests through the LiteLLM AI Gateway.
+        Switch flows above to compare delegated, autonomous, and subagent requests through the LiteLLM AI Gateway.
       </figcaption>
     </figure>
   );
@@ -509,156 +520,7 @@ export function TokenInspector() {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 3. Interactive 5-Check Request Gate Simulator                              */
-/* -------------------------------------------------------------------------- */
-
-const CHECK_STEPS = [
-  {n: 1, name: 'Signature, issuer, and audience', detail: 'Cached Okta JWKS · iss · aud'},
-  {n: 2, name: 'Active binding & retired check', detail: '(okta_org, cid / act.sub) · enabled · active'},
-  {n: 3, name: 'Execution mode', detail: 'autonomous | delegated | both'},
-  {n: 4, name: 'Required scopes', detail: 'required_scopes subset of scp'},
-  {n: 5, name: 'User & team grant', detail: 'uid -> LiteLLM user · team grants agent'},
-];
-
-const GATE_SCENARIOS = {
-  valid: {
-    label: 'Valid delegated call',
-    failAt: null,
-    status: '200 OK',
-    ok: true,
-    response: `{
-  "decision": "allow",
-  "actor_agent_id": "assistant-agent",
-  "agent_execution_mode": "delegated",
-  "verified_human_user_id": "00u1example",
-  "allowed_models": ["gpt-5.4-mini"],
-  "allowed_mcp_groups": ["agent-tools"]
-}`,
-    note: 'All five checks pass. The request runs strictly with the agent object_permission grants, even if the signed-in user is a LiteLLM admin.',
-  },
-  disabled: {
-    label: 'Disabled agent',
-    failAt: 2,
-    status: '403 Forbidden',
-    ok: false,
-    response: `{
-  "detail": "Agent is disabled or no longer bound to an identity"
-}`,
-    note: 'Even before the Okta JWT expires, LiteLLM checks the live binding and retired_identities table so a disabled agent fails closed on its very next call.',
-  },
-  mode: {
-    label: 'Wrong execution mode',
-    failAt: 3,
-    status: '403 Forbidden',
-    ok: false,
-    response: `{
-  "detail": "Agent is not enabled for this execution mode"
-}`,
-    note: 'An autonomous-only agent presented a delegated user token (or a delegated-only agent presented a client_credentials token). LiteLLM blocks the mismatch.',
-  },
-  scope: {
-    label: 'Missing scope',
-    failAt: 4,
-    status: '403 Forbidden',
-    ok: false,
-    response: `{
-  "detail": "Token lacks the required scopes"
-}`,
-    note: 'The Okta token did not include every scope in the binding required_scopes list. Checked strictly as list[str] on scp.',
-  },
-  team: {
-    label: 'No team grant',
-    failAt: 5,
-    status: '403 Forbidden',
-    ok: false,
-    response: `{
-  "detail": "Select a team that grants access to this agent using x-litellm-team-id"
-}`,
-    note: 'The user exists in LiteLLM, but none of their teams grant access to this agent. Delegated calls cannot bypass team scoping.',
-  },
-};
-
-export function ChecksSimulator() {
-  const [scenarioKey, setScenarioKey] = useState('valid');
-  const sc = GATE_SCENARIOS[scenarioKey];
-
-  return (
-    <figure className={s.fig}>
-      <div className={s.card}>
-        <div className={s.bar}>
-          <span className={s.barTitle}>Request gate simulator · test a scenario</span>
-          <div className={s.pills} role="tablist" aria-label="Verification scenario">
-            {Object.entries(GATE_SCENARIOS).map(([key, item]) => {
-              const active = scenarioKey === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  className={cx('pill', active && (item.ok ? 'pillOkActive' : 'pillErrActive'))}
-                  onClick={() => setScenarioKey(key)}>
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className={s.gateLayout}>
-          <div className={s.gateList}>
-            {CHECK_STEPS.map(step => {
-              const passed = sc.failAt === null || step.n < sc.failAt;
-              const failed = sc.failAt === step.n;
-              const skipped = sc.failAt !== null && step.n > sc.failAt;
-              return (
-                <div
-                  key={step.n}
-                  className={cx(
-                    'gateRow',
-                    passed && 'gatePass',
-                    failed && 'gateFail',
-                    skipped && 'gateSkipped',
-                  )}>
-                  <span className={s.gateNum}>{step.n}</span>
-                  <div>
-                    <div className={s.gateName}>{step.name}</div>
-                    <div className={s.gateSub}>{step.detail}</div>
-                  </div>
-                  <span
-                    className={cx(
-                      'badge',
-                      passed && 'badgeOk',
-                      failed && 'badgeErr',
-                    )}>
-                    {passed ? 'PASS' : failed ? '403 STOP' : 'SKIPPED'}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className={s.gateResult}>
-            <div>
-              <div className={s.explainLabel}>Gateway response</div>
-              <div style={{marginBottom: 10}}>
-                <span className={cx('badge', sc.ok ? 'badgeOk' : 'badgeErr')}>{sc.status}</span>
-              </div>
-              <pre className={cx('httpBlock', sc.ok ? 'httpBlockOk' : 'httpBlockErr')}>{sc.response}</pre>
-            </div>
-            <p className={s.explainBody}>{sc.note}</p>
-          </div>
-        </div>
-      </div>
-      <figcaption>
-        LiteLLM evaluates all five checks in order on every request and fails closed at the first violation with an explicit HTTP 403 reason.
-      </figcaption>
-    </figure>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* 4. Interactive Multi-Hop Actor Chain Stepper                               */
+/* 3. Interactive Multi-Hop Actor Chain Stepper                               */
 /* -------------------------------------------------------------------------- */
 
 const HOPS = [

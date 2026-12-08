@@ -1,18 +1,18 @@
 ---
 slug: okta-agent-identity
 title: "Okta Agent Identity on the LiteLLM AI Gateway"
-subtitle: "Every agent authenticates with its own Okta app. LiteLLM enforces five fail-closed checks on every model and MCP call and logs the agent, the person, and the full delegation chain."
+subtitle: "Agents sign in to LiteLLM with Okta instead of static virtual keys. Every model and MCP call is verified and attributed to the agent and user."
 date: 2026-12-15T09:00:00
 authors:
   - shrey
-description: "Authenticate AI agents to the LiteLLM AI Gateway with Okta instead of static virtual keys. Enforce five fail-closed checks, isolate MCP credentials, and log actor chains."
+description: "Authenticate AI agents to the LiteLLM AI Gateway with Okta instead of static virtual keys. Verify every call, isolate MCP credentials, and log actor chains."
 image: ./hero.png
 image_alt: "Okta agent identity on LiteLLM: Okta above the LiteLLM AI Gateway with three agents connected"
 tags: [agents, identity, okta, mcp, ai-gateway]
 hide_table_of_contents: true
 ---
 
-import {OverviewDiagram, DemoVideo, TokenInspector, ChecksSimulator, ActorChainExplorer, ToolsAuthDiagram, SessionLog} from './diagrams';
+import {OverviewDiagram, DemoVideo, TokenInspector, ActorChainExplorer, ToolsAuthDiagram, SessionLog} from './diagrams';
 
 *Last Updated: December 2026*
 
@@ -61,11 +61,17 @@ Inspect each token shape and click any claim below to see the exact rule LiteLLM
 
 <TokenInspector />
 
-### Five fail-closed checks on every request
+### Request verification order
 
-Once LiteLLM classifies the token, every request passes through five ordered checks. The first failure stops execution and returns HTTP `403` with the exact reason (or `503` if the identity policy store is unreachable).
+LiteLLM runs five ordered checks on every request and stops at the first failure with HTTP `403` (or `503` if the identity policy store is unreachable):
 
-<ChecksSimulator />
+| Step | What LiteLLM checks | HTTP 403 reason on failure |
+| :--- | :--- | :--- |
+| **1. Signature, `iss`, `aud`** | Verifies the JWT against cached Okta JWKS keys and an opted-in issuer with an explicit audience | Invalid signature, issuer, or audience |
+| **2. Active & retired binding** | Resolves `(okta_org, cid)` or `act.sub` against active bindings and `retired_identities` | `Agent is disabled or no longer bound to an identity` / `Token does not match the registered Okta application` |
+| **3. Execution mode** | Confirms the token shape matches the agent's `autonomous`, `delegated`, or `both` setting | `Agent is not enabled for this execution mode` |
+| **4. Required scopes** | Confirms every entry in `required_scopes` appears in the token's `scp` array | `Token lacks the required scopes` |
+| **5. User & team grant** | Maps `uid` to an existing LiteLLM user and checks team access to the agent | `Select a team that grants access to this agent using x-litellm-team-id` |
 
 Two design choices prevent silent privilege escalation in production:
 
