@@ -1,11 +1,11 @@
 ---
 slug: okta-agent-identity
 title: "Okta Agent Identity on the LiteLLM AI Gateway"
-subtitle: "Static API keys were built for services, not agents. Bind each agent to its own Okta app so LiteLLM can verify every hop, isolate tool credentials, and trace every call back to a person."
+subtitle: "Give each agent its own Okta identity, whether it acts for an employee or runs on its own."
 date: 2026-12-15T09:00:00
 authors:
   - shrey
-description: "Bind each AI agent to its own Okta app on the LiteLLM AI Gateway. Verify every call, trace multi-agent delegation chains, and isolate MCP tool credentials."
+description: "Extend Okta identity to AI agents in LiteLLM. Set permissions for each agent and trace a delegated tool call back to the employee who requested it."
 image: ./hero.png
 image_alt: "Okta agent identity on LiteLLM: Okta above the LiteLLM AI Gateway with three agents connected"
 tags: [agents, identity, okta, mcp, ai-gateway]
@@ -16,11 +16,11 @@ import {OverviewDiagram, DemoVideo, TokenInspector, ActorChainExplorer, ToolsAut
 
 *Last Updated: December 2026*
 
-Static API keys worked for a decade because services had simple identities. One backend held one key, called one endpoint, and owned the bill.
+An engineer signs in with Okta and asks an assistant to list open issues in Linear. The assistant hands the lookup to a research agent. Single sign-on tells us who asked for the work. It doesn't tell us whether the research agent is allowed to do it.
 
-AI agents broke that assumption. An agent calls a model, delegates a lookup to a subagent, and reaches into Linear or an internal database on behalf of a signed-in engineer. Hand that chain a shared virtual key and every question security asks after an incident has the same useless answer: the key was valid.
+Bind the research agent to its own Okta application and LiteLLM can check its permissions separately. Even if the engineer has access to other tools, the agent can be limited to reading Linear issues. The log names both the agent that made the call and the engineer it acted for.
 
-Okta agent identity gives every agent its own Okta application. LiteLLM issues no virtual key to rotate or leak. On every model and MCP call, the AI Gateway verifies the agent's signed Okta token, bounds the request to the agent's own grants, and writes the agent, the human, and every hand-off in between to the spend log.
+A nightly worker can use its own Okta identity the same way. With no employee behind the request, LiteLLM attributes the call to the worker alone.
 
 Available in the upcoming LiteLLM v1.114.0 release.
 
@@ -28,23 +28,15 @@ Available in the upcoming LiteLLM v1.114.0 release.
 
 {/* truncate */}
 
-## Why static keys fail once agents start delegating
+## Two tool calls from one sign-in
 
-A virtual key proves one thing: the caller possessed a secret string. It cannot tell you whether the call came from your main assistant, a research subagent it spawned three seconds ago, or a nightly cron job.
-
-That blindness compounds when something goes wrong. If one subagent starts hammering an internal MCP tool, you cannot turn it off without rotating the shared key and taking down every healthy agent that holds it. If an engineer leaves a team, the key they used through an assistant keeps working until someone hunts it down.
-
-Moving identity into Okta changes the unit of trust from a shared secret to a short-lived, signed assertion. Each agent holds its own Okta app. When a human is in the loop, the token names both the agent and the human. When work crosses from one agent to another, Okta appends the new agent to the token instead of erasing the old one.
-
-## Watch a real run before opening the hood
-
-Everything below comes from a live run against a real Okta org, a Linear workspace, an internal spend service, and `gpt-5.4-mini`. The recording shows the gateway config, agent registration, two user questions (one hitting Cross App Access, one delegating to a research subagent calling Linear), and the logs that landed in LiteLLM.
+In the recording, the assistant answers a question about spend by calling an internal service. For the Linear question, it hands the lookup to the research agent. Watch the agent name change in the LiteLLM log while the user stays the same.
 
 <DemoVideo />
 
 ## Inside the token: how the AI Gateway knows who is calling
 
-The agent sends its Okta access token in the `Authorization` header, in the exact slot a virtual key used to occupy.
+The agent sends an Okta access token in the `Authorization` header:
 
 ```bash keep-model-ids
 curl https://litellm.example.com/v1/chat/completions \
@@ -53,7 +45,7 @@ curl https://litellm.example.com/v1/chat/completions \
   -d '{"model": "gpt-5.4-mini", "messages": [{"role": "user", "content": "What did my agents spend this week?"}]}'
 ```
 
-Every Okta access token that reaches LiteLLM carries four structural claims: `cid`, `uid`, `sub`, and optionally `act`. LiteLLM reads those four fields before doing anything else, because their combination determines whether a human is in the room:
+The token's claims tell LiteLLM whether the agent is working alone, acting for a user, or continuing a hand-off:
 
 - **`ClientCredentials` (`autonomous`):** `cid` is present, `uid` is absent, and `sub == cid`. The agent is acting on its own, like a nightly triage worker.
 - **`Person` (`delegated`):** `cid` and `uid` are present with no `act` claim. A signed-in user invoked an Okta app bound directly to the agent.
@@ -83,7 +75,7 @@ The interesting engineering is in two edge cases that naive JWT gateways get wro
 
 ## When one agent hands work to another
 
-Multi-agent systems fail auditability at the first hand-off. If an assistant forwards its own token to a research subagent, the gateway sees the assistant's `cid` and loses sight of the subagent completely.
+Suppose the research agent calls LiteLLM with the assistant's token. LiteLLM sees the assistant's identity because that's who the token names. Nothing in that request identifies the research agent.
 
 Instead, the subagent performs a second OAuth token exchange with Okta, sending the parent token alongside its own client secret. Okta mints a fresh token with the subagent as the outermost `act.sub` and nests the assistant and the original chat app underneath it.
 
