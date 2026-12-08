@@ -407,14 +407,65 @@ export function DemoVideo() {
   );
 }
 
-export function Screenshot({src, alt, caption}) {
-  const url = useBaseUrl(src);
+// The test app's log of the ticket question from the real run, redrawn as HTML so it stays sharp.
+const TICKET_RUN = [
+  {who: ['Assistant agent', 'LiteLLM', 'OpenAI'], what: "model call, with its JWT · LiteLLM uses its own OpenAI key", got: 'model: call research_subagent'},
+  {who: ['Assistant agent', 'Research subagent'], what: 'hands off the ticket'},
+  {
+    who: ['Research subagent', 'Okta'],
+    what: "trades the assistant's JWT + its own secret",
+    got: 'JWT  sub: the user · act: Research subagent ← Assistant agent ← chat app',
+    hi: true,
+  },
+  {who: ['Research subagent', 'LiteLLM', 'OpenAI'], what: "model call, with its JWT · LiteLLM uses its own OpenAI key", got: 'model: call list_issues'},
+  {who: ['Research subagent', 'LiteLLM', 'Linear'], what: "calls list_issues, with its JWT · LiteLLM sends the user's own Linear token"},
+  {who: ['Research subagent', 'LiteLLM', 'OpenAI'], what: "model call, with its JWT · LiteLLM uses its own OpenAI key", got: 'model: an answer'},
+  {who: ['Research subagent', 'Assistant agent'], what: 'reports back'},
+  {who: ['Assistant agent', 'LiteLLM', 'OpenAI'], what: "model call, with its JWT · LiteLLM uses its own OpenAI key", got: 'model: an answer'},
+  {who: ['Assistant agent', 'User'], what: 'the answer'},
+];
+
+export function TicketRun() {
   return (
     <figure className={s.fig}>
-      <div className={s.art}>
-        <img className={s.shot} src={url} alt={alt} loading="lazy" />
+      <div
+        className={cx('art', 'run')}
+        role="img"
+        aria-label="The test app's log for the ticket question. 1, the assistant agent makes a model call through LiteLLM, and the model asks for the research subagent. 2, the assistant hands off the ticket to the research subagent. 3, the research subagent trades the assistant's JWT and its own secret at Okta, and gets a JWT whose subject is the user and whose act chain is research subagent, assistant agent, chat app. 4 to 6, the subagent makes model calls through LiteLLM and calls list_issues on Linear, where LiteLLM sends the user's own Linear token. 7, the subagent reports back. 8, the assistant makes a final model call. 9, the assistant answers the user: the Okta agent identity ticket is In Progress.">
+        <div className={s.runAsk}>What's the status of the Okta agent identity ticket?</div>
+        <ol className={s.runRows}>
+          {TICKET_RUN.map((row, i) => (
+            <li key={i} className={cx('runRow', row.hi && 'runHi')}>
+              <span className={s.runNum}>{String(i + 1).padStart(2, '0')}</span>
+              <div className={s.runBody}>
+                <div className={s.runLine}>
+                  {row.who.map((name, j) => (
+                    <React.Fragment key={name}>
+                      {j > 0 && <span className={s.runArrow}>→</span>}
+                      <span className={cx('pill', name === 'LiteLLM' && 'pillGw')}>{name}</span>
+                    </React.Fragment>
+                  ))}
+                  <span className={s.runWhat}>{row.what}</span>
+                </div>
+                {row.got && <div className={s.runGot}>↳ {row.got}</div>}
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div className={s.runAnswer}>
+          <p>
+            The Okta agent identity ticket is <b>In Progress</b>.
+          </p>
+          <p>
+            It's <b>LIT-11585</b>: agents sign in with Okta and call MCP servers through LiteLLM.
+          </p>
+          <p>I don't have a blocker from the report.</p>
+        </div>
       </div>
-      {caption && <figcaption>{caption}</figcaption>}
+      <figcaption>
+        The ticket question in our test app. After step 3, the subagent's token names three actors: the subagent, the assistant and
+        the chat app.
+      </figcaption>
     </figure>
   );
 }

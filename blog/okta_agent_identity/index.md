@@ -12,7 +12,7 @@ tags: [agents, identity, okta, mcp, ai-gateway]
 hide_table_of_contents: false
 ---
 
-import {OverviewDiagram, DemoVideo, ChecksDiagram, ActorChainDiagram, ToolsDiagram, SpendQuestionDiagram, SessionLog, Screenshot} from './diagrams';
+import {OverviewDiagram, DemoVideo, ChecksDiagram, ActorChainDiagram, ToolsDiagram, SpendQuestionDiagram, SessionLog, TicketRun} from './diagrams';
 
 Your AI agents can now sign in to LiteLLM with Okta.
 
@@ -97,11 +97,7 @@ The subagent sends Okta the token it was handed, plus its own client secret. Okt
 
 In our run, the assistant handed a Linear ticket lookup to a research subagent. Step 3 is the subagent's token exchange:
 
-<Screenshot
-  src="/img/blog/okta-agent-identity/subagent-run.png"
-  alt="The test app's debug log for the ticket question. The assistant agent hands off the ticket. The research subagent trades the assistant's JWT and its own secret at Okta, and gets a JWT whose act chain is research subagent, assistant agent, chat app. The subagent then makes model calls and a Linear list_issues call through LiteLLM, reports back, and the answer says the Okta agent identity ticket is In Progress."
-  caption="The ticket question in our test app. After step 3, the subagent's token names three actors: the subagent, the assistant and the chat app."
-/>
+<TicketRun />
 
 <ActorChainDiagram />
 
@@ -256,20 +252,6 @@ An `oauth2_id_jag` server needs SSO set up on the gateway, because LiteLLM uses 
 
 Call LiteLLM with the agent's Okta token, then open the request in the Logs page. Its metadata shows `actor_agent_id`, `agent_execution_mode`, `verified_human_user_id` and, for a subagent, `agent_actor_chain`.
 
-## Errors
-
-| Message | Cause |
-| --- | --- |
-| Token does not match the registered Okta application | The token's `iss` or `cid` differs from the agent's binding. |
-| Agent is not enabled for this execution mode | The token shape does not fit the agent's mode, such as a person's token for an autonomous agent. |
-| Token lacks the required scopes | `scp` is missing a scope the agent requires. |
-| The delegated person has no LiteLLM user | No LiteLLM user matches the token's `uid`. |
-| Agent is disabled or no longer bound to an identity | The agent is disabled, or its Okta binding was removed. |
-| Select a team that grants access to this agent using x-litellm-team-id | The person the agent acts for has no access to the agent. |
-| Agent binding changed; redeem a new assertion | The binding changed after LiteLLM accepted an ID-JAG. Redeem a new one. |
-
 ## Availability
 
-Okta agent identity builds on LiteLLM's [JWT auth](https://docs.litellm.ai/docs/proxy/token_auth), which is part of [LiteLLM Enterprise](https://litellm.ai/enterprise). Agents that aren't bound to Okta keep working with their virtual keys. Microsoft Entra agent identities work the same way: register the agent with `"provider": "microsoft_entra"`.
-
-Start with one agent: add the issuer block, register the agent, and send one request with its Okta token. The Logs page shows the agent and the person it acted for.
+Okta agent identity builds on LiteLLM's [JWT auth](https://docs.litellm.ai/docs/proxy/token_auth), which is part of [LiteLLM Enterprise](https://litellm.ai/enterprise).
