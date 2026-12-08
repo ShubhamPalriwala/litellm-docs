@@ -1,92 +1,53 @@
+/* One accent (blue) for the path that matters, slate for everything else. Same look as the
+   figures in the Rust gateway posts, with a dark variant so the figures follow the site theme. */
 .fig {
-  --bg: #f6f8fa;
+  --bg: #fbfcfe;
+  --dot: rgba(138, 166, 204, 0.35);
   --panel: #ffffff;
-  --ink: #16232b;
-  --muted: #5b6b75;
-  --line: #c5d0d6;
-  --soft: #e3e9ec;
-  --shadow: rgba(22, 35, 43, 0.14);
-  --okta: #2f5fb3;
-  --okta-tint: #e8effa;
-  --gw: #6d3fc0;
-  --gw-tint: #f1ebfb;
-  --agent: #0f7287;
-  --agent-tint: #e2f2f5;
-  --person: #b4366b;
-  --person-tint: #fbe9f0;
-  --ok: #0f7b5f;
-  --ok-tint: #e2f4ee;
-  --bad: #b42318;
-  --bad-tint: #fdecea;
+  --group: #f0f5fc;
+  --group2: #e6eef9;
+  --ink: #18334b;
+  --muted: #597189;
+  --line: #9db2ce;
+  --soft: #dbe4f0;
+  --accent: #123ec9;
+  --accent-tint: #eaf0ff;
+  --on-accent: #ffffff;
   margin: 2rem 0;
   color: var(--ink);
 }
 
 :global([data-theme='dark']) .fig {
-  --bg: #10181d;
-  --panel: #18242b;
-  --ink: #e8f0f4;
-  --muted: #a9bac3;
-  --line: #3d505a;
-  --soft: #24343d;
-  --shadow: rgba(0, 0, 0, 0.55);
-  --okta: #8db2f0;
-  --okta-tint: #1a2a44;
-  --gw: #b99af2;
-  --gw-tint: #2a2140;
-  --agent: #6fd0e0;
-  --agent-tint: #12313a;
-  --person: #f08bb5;
-  --person-tint: #3a1a28;
-  --ok: #5fd3a8;
-  --ok-tint: #15362c;
-  --bad: #f97066;
-  --bad-tint: #3d1c1a;
+  --bg: #111821;
+  --dot: rgba(120, 146, 180, 0.22);
+  --panel: #18222e;
+  --group: #151f2b;
+  --group2: #1b2836;
+  --ink: #e4ecf5;
+  --muted: #9cafc4;
+  --line: #3c4e63;
+  --soft: #263445;
+  --accent: #8ea4ff;
+  --accent-tint: #1c2647;
+  --on-accent: #0d1320;
 }
 
 .art {
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--soft);
   border-radius: 12px;
   background: var(--bg);
 }
 
-.head {
-  padding: 20px 24px 4px;
-}
-
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-}
-
-.num {
-  display: inline-block;
-  padding: 2px 7px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  color: var(--ink);
-  font-size: 10px;
-  letter-spacing: 0.6px;
-  line-height: 1.3;
-}
-
-.title {
-  margin: 8px 0 0 !important;
-  font-size: 19px;
-  font-weight: 650;
-  line-height: 1.3;
+.dots {
+  background-image: radial-gradient(var(--dot) 0.9px, transparent 1.1px);
+  background-size: 24px 24px;
+  background-position: 12px 12px;
 }
 
 .scroll {
   overflow-x: auto;
-  padding: 8px 12px 16px;
+  padding: 18px 16px;
 }
 
 .svg {
@@ -100,81 +61,44 @@
 .fig figcaption {
   margin-top: 10px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.55;
 }
 
 /* Boxes */
-.box { fill: var(--panel); stroke: var(--line); stroke-width: 1.3; }
-.okta { fill: var(--okta-tint); stroke: var(--okta); stroke-width: 1.5; }
-.gw { fill: var(--gw-tint); stroke: var(--gw); stroke-width: 1.5; }
-.agent { fill: var(--agent-tint); stroke: var(--agent); stroke-width: 1.5; }
-.person { fill: var(--person-tint); stroke: var(--person); stroke-width: 1.5; }
-.ok { fill: var(--ok-tint); stroke: var(--ok); stroke-width: 1.5; }
-.bad { fill: var(--bad-tint); stroke: var(--bad); stroke-width: 1.5; }
-.frame { fill: none; stroke: var(--line); stroke-width: 1.3; stroke-dasharray: 6 5; }
-.panel { fill: var(--panel); stroke: none; }
-.dashed { stroke-dasharray: 6 5; }
-.shadow { filter: drop-shadow(0 1.5px 2.5px var(--shadow)); }
-.rule { stroke: var(--line); stroke-width: 1; }
-.lane { stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 3 4; }
+.box { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; }
+.key { fill: var(--panel); stroke: var(--accent); stroke-width: 1.4; }
+.solid { fill: var(--accent); stroke: none; }
+.group { fill: var(--group); stroke: var(--line); stroke-width: 1.2; }
+.group2 { fill: var(--group2); stroke: var(--line); stroke-width: 1.2; }
+.chipBox { fill: var(--panel); stroke: var(--soft); stroke-width: 1.2; }
+.lane { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
 
 /* Text */
-.t { fill: var(--ink); font-size: 14px; font-weight: 650; }
-.s { fill: var(--muted); font-size: 12px; }
-.e { fill: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: 1.1px; }
-.m { fill: var(--ink); font-family: var(--ifm-font-family-monospace); font-size: 11.5px; }
-.mS { fill: var(--muted); font-family: var(--ifm-font-family-monospace); font-size: 11px; }
-.b { font-weight: 700; }
-.pillText { font-size: 11.5px; font-weight: 600; }
-.tInk { fill: var(--ink); }
-.tOkta { fill: var(--okta); }
-.tGw { fill: var(--gw); }
-.tAgent { fill: var(--agent); }
-.tPerson { fill: var(--person); }
-.tOk { fill: var(--ok); }
-.tBad { fill: var(--bad); }
-.stepNum { fill: var(--panel); font-size: 10.5px; font-weight: 800; }
-.stepDot { fill: var(--ink); }
+.t { fill: var(--ink); font-size: 16px; font-weight: 500; }
+.s { fill: var(--muted); font-size: 13px; }
+.l { fill: var(--ink); font-size: 13.5px; }
+.e { fill: var(--muted); font-family: var(--ifm-font-family-monospace); font-size: 12px; letter-spacing: 0.6px; }
+.m { fill: var(--ink); font-family: var(--ifm-font-family-monospace); font-size: 12.5px; }
+.mS { fill: var(--muted); font-family: var(--ifm-font-family-monospace); font-size: 12px; }
+.a { fill: var(--accent); }
+.onAccent { fill: var(--on-accent); }
+.b { font-weight: 600; }
+.stepDot { fill: var(--accent); }
+.stepNum { fill: var(--on-accent); font-size: 11px; font-weight: 700; }
 
-/* Wires */
-.wire { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linejoin: round; }
-.wireSoft { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-linejoin: round; }
-.wire_ok { stroke: var(--ok); }
-.wire_bad { stroke: var(--bad); }
-.wire_okta { stroke: var(--okta); }
-.wire_gw { stroke: var(--gw); }
-.wire_agent { stroke: var(--agent); }
-.wire_person { stroke: var(--person); }
-.head1 { fill: var(--muted); }
-.head_ok { fill: var(--ok); }
-.head_bad { fill: var(--bad); }
-.head_okta { fill: var(--okta); }
-.head_gw { fill: var(--gw); }
-.head_agent { fill: var(--agent); }
-.head_person { fill: var(--person); }
-.head_soft { fill: var(--line); }
+/* Wires: open chevron heads, accent for the path that matters. */
+.wire { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.wireA { stroke: var(--accent); }
+.wireM { stroke: var(--muted); stroke-width: 1.3; }
+.dashed { stroke-dasharray: 5 5; }
+.rail { fill: none; stroke: var(--muted); stroke-width: 1.3; stroke-linejoin: round; }
+.head { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.headA { stroke: var(--accent); }
+.headM { stroke: var(--muted); }
 
-/* A slow dash that travels along its wire, so the reader sees direction. */
-.flow {
-  fill: none;
-  stroke: var(--gw);
-  stroke-width: 3.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1 36;
-  animation: oai-flow 2.4s linear infinite;
-  pointer-events: none;
-}
-.flow_ok { stroke: var(--ok); }
-.flow_okta { stroke: var(--okta); }
-.flow_agent { stroke: var(--agent); }
-@keyframes oai-flow { to { stroke-dashoffset: -37; } }
-
-/* Icons */
-.iconOk { fill: var(--ok); }
-.iconBad { fill: var(--bad); }
-.iconMark { fill: none; stroke: var(--panel); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+/* Text that crosses a line keeps a background-colored outline so it stays readable. */
+.halo { paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
 
 /* The session log table */
 .table {
@@ -182,7 +106,7 @@
   display: table;
   border-collapse: collapse;
   margin: 0;
-  font-size: 13px;
+  font-size: 13.5px;
 }
 .table th,
 .table td {
@@ -196,14 +120,15 @@
 .table thead th {
   border-top: none;
   color: var(--muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 11.5px;
+  font-weight: 400;
+  letter-spacing: 0.6px;
   text-transform: uppercase;
 }
 .table tr { background: transparent !important; }
 .table code {
-  font-size: 11.5px;
+  font-size: 12px;
   background: transparent;
   border: none;
   padding: 0;
@@ -211,21 +136,20 @@
 }
 .tableWrap {
   overflow-x: auto;
-  padding: 4px 12px 14px;
+  padding: 8px 12px 12px;
 }
 .chip {
   display: inline-block;
   padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
+  border-radius: 6px;
+  border: 1px solid var(--soft);
+  background: var(--panel);
+  font-size: 12.5px;
   white-space: nowrap;
 }
-.chipAgent { background: var(--agent-tint); color: var(--agent); }
-.chipSub { background: var(--gw-tint); color: var(--gw); }
-.subRow td { background: var(--panel); }
+.chipSub { border-color: var(--accent); color: var(--accent); }
 .muted { color: var(--muted); }
-.mono { font-family: var(--ifm-font-family-monospace); font-size: 12px; }
+.mono { font-family: var(--ifm-font-family-monospace); font-size: 12.5px; }
 
 .shot {
   display: block;
@@ -240,14 +164,8 @@
   background: #0b1220;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .flow { display: none; }
-}
-
 @media (max-width: 650px) {
-  .head { padding: 16px 16px 2px; }
-  .title { font-size: 17px; }
-  .scroll { padding: 6px 8px 12px; }
+  .scroll { padding: 10px 8px; }
   .scroll::after {
     content: 'Scroll sideways to see the whole diagram →';
     display: block;
@@ -258,6 +176,3 @@
     font-size: 11px;
   }
 }
-
-/* Text that sits on top of a lifeline keeps a background-colored outline so it stays readable. */
-.halo { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
